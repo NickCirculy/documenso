@@ -37,17 +37,63 @@ export const flattenForm = async (document: PDFDocument) => {
 
   const font = await document.embedFont(fontNoto);
 
-  form.updateFieldAppearances(font);
+  try {
+    form.updateFieldAppearances(font);
+  } catch (error: any) {
+    if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+      console.warn('Failed to update field appearances due to null parent. Attempting individual field updates.');
+      // Try to update appearances for each field individually
+      for (const field of form.getFields()) {
+        try {
+          field.updateAppearances();
+        } catch (fieldError) {
+          // Ignore individual field appearance errors
+        }
+      }
+    } else {
+      throw error;
+    }
+  }
 
   for (const field of form.getFields()) {
-    for (const widget of field.acroField.getWidgets()) {
-      flattenWidget(document, field, widget);
-    }
-
     try {
-      form.removeField(field);
-    } catch (error) {
-      console.error(error);
+      // Safely get widgets, handling null parent errors
+      let widgets;
+      try {
+        widgets = field.acroField.getWidgets();
+      } catch (error: any) {
+        if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+          console.warn(`Skipping field with null parent: ${field.getName ? field.getName() : 'unknown'}`);
+          // Try to set ReadOnly as a fallback security measure
+          try {
+            field.enableReadOnly();
+          } catch (readOnlyError) {
+            // Ignore read-only errors
+          }
+          continue;
+        }
+        throw error;
+      }
+
+      for (const widget of widgets) {
+        flattenWidget(document, field, widget);
+      }
+
+      try {
+        form.removeField(field);
+      } catch (error: any) {
+        if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+          console.warn(`Could not remove field with null parent: ${field.getName ? field.getName() : 'unknown'}`);
+        } else {
+          console.error(error);
+        }
+      }
+    } catch (error: any) {
+      if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+        console.warn(`Skipping field with null parent: ${field.getName ? field.getName() : 'unknown'}`);
+        continue;
+      }
+      throw error;
     }
   }
 };
@@ -87,11 +133,23 @@ const getAppearanceRefForWidget = (field: PDFField, widget: PDFWidgetAnnotation)
       normalAppearance instanceof PDFDict &&
       (field instanceof PDFCheckBox || field instanceof PDFRadioGroup)
     ) {
-      const value = field.acroField.getValue();
-      const ref = normalAppearance.get(value) ?? normalAppearance.get(PDFName.of('Off'));
+      try {
+        const value = field.acroField.getValue();
+        const ref = normalAppearance.get(value) ?? normalAppearance.get(PDFName.of('Off'));
 
-      if (ref instanceof PDFRef) {
-        normalAppearanceRef = ref;
+        if (ref instanceof PDFRef) {
+          normalAppearanceRef = ref;
+        }
+      } catch (error: any) {
+        if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+          // Fallback to 'Off' state if we can't get the value
+          const ref = normalAppearance.get(PDFName.of('Off'));
+          if (ref instanceof PDFRef) {
+            normalAppearanceRef = ref;
+          }
+        } else {
+          throw error;
+        }
       }
     }
 

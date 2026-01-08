@@ -22,24 +22,68 @@ export const insertFormValuesInPdf = async ({ pdf, formValues }: InsertFormValue
         continue;
       }
 
+      // Check for null parent error before attempting to set values
+      try {
+        // Try to get the field name to check if it's accessible
+        field.getName();
+      } catch (error: any) {
+        if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+          console.warn(`Skipping field with null parent: ${key}`);
+          continue;
+        }
+        throw error;
+      }
+
       if (typeof value === 'boolean' && field instanceof PDFCheckBox) {
-        if (value) {
-          field.check();
-        } else {
-          field.uncheck();
+        try {
+          if (value) {
+            field.check();
+          } else {
+            field.uncheck();
+          }
+        } catch (error: any) {
+          if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+            console.warn(`Could not set checkbox value for field ${key}: null parent`);
+            continue;
+          }
+          throw error;
         }
       }
 
       if (field instanceof PDFTextField) {
-        field.setText(value.toString());
+        try {
+          field.setText(value.toString());
+        } catch (error: any) {
+          if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+            console.warn(`Could not set text value for field ${key}: null parent`);
+            continue;
+          }
+          throw error;
+        }
       }
 
       if (field instanceof PDFDropdown) {
-        field.select(value.toString());
+        try {
+          field.select(value.toString());
+        } catch (error: any) {
+          if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+            console.warn(`Could not set dropdown value for field ${key}: null parent`);
+            continue;
+          }
+          throw error;
+        }
       }
 
       if (field instanceof PDFRadioGroup) {
-        field.select(value.toString());
+        try {
+          field.select(value.toString());
+        } catch (error: any) {
+          if (error.message?.includes('Expected instance of PDFDict, but got instance of PDFNull')) {
+            console.warn(`Could not set radio value for field ${key}: null parent`);
+            continue;
+          }
+          throw error;
+        }
       }
     } catch (err) {
       if (err instanceof Error) {
