@@ -16,7 +16,7 @@ services:
       - database:/var/lib/postgresql/data
 
   documenso:
-    image: gitea.circuly.org/nick/documenso:${DOCUMENSO_IMAGE_TAG:-b0e4607336193fcc1a49bab487d4aa0c7ea66f73}
+    image: gitea.circuly.org/nick/documenso:latest
     depends_on:
       database:
         condition: service_healthy
@@ -67,4 +67,3 @@ services:
 
 volumes:
   database:
-# e*%$yrcOBq7RYmGnCs*tPg0Xl!1M*FA4@
