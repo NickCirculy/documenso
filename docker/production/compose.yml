@@ -16,7 +16,7 @@ services:
       - database:/var/lib/postgresql/data
 
   documenso:
-    image: gitea.circuly.org/nick/documenso:latest
+    image: gitea.circuly.org/nick/documenso:${DOCUMENSO_IMAGE_TAG:-main}
     depends_on:
       database:
         condition: service_healthy
